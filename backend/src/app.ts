@@ -21,18 +21,32 @@ const developmentOrigins = env.NODE_ENV === 'development'
   : [];
 const allowedOrigins = [...new Set([...configuredOrigins, ...developmentOrigins])];
 
+function isSameOrigin(origin: string, requestHost: string | undefined): boolean {
+  if (!requestHost) return false;
+  try {
+    return new URL(origin).host === requestHost;
+  } catch {
+    return false;
+  }
+}
+
 app.disable('x-powered-by');
 app.use(helmet());
-app.use(cors({
+app.use((request, response, next) => cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+    if (
+      !origin ||
+      allowedOrigins.includes('*') ||
+      allowedOrigins.includes(origin) ||
+      isSameOrigin(origin, request.get('host'))
+    ) {
       callback(null, true);
       return;
     }
     callback(new AppError(403, 'This origin is not allowed by CORS.', 'CORS_ORIGIN_DENIED'));
   },
   credentials: true
-}));
+})(request, response, next));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/health', asyncHandler(async (_request, response) => {
