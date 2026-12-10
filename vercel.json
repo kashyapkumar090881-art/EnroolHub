@@ -5,8 +5,8 @@
       "root": ".",
       "framework": "express",
       "entrypoint": "backend/src/app.ts",
-      "installCommand": "npm --prefix backend ci",
-      "buildCommand": "npm --prefix backend run build"
+      "installCommand": "cd backend && npm ci",
+      "buildCommand": "cd backend && npm run build"
     },
     "frontend": {
       "root": "frontend/",
