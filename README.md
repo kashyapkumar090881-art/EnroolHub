@@ -4,7 +4,14 @@ Hackathon demo for online applications, document review, admission decisions, an
 
 **Stack:** React, TypeScript, Tailwind CSS, Express, SQLite, and local uploads. Use Node.js 22; no separate database server is required.
 
-## Team Contributions & Architecture Breakdown
+## Team & Contributors
+
+- **Kashyap Kumar M Ghatke** — SRN: `434CS23043`
+- **Pavan R** — [pavanrpasarad@gmail.com](mailto:pavanrpasarad@gmail.com)
+- **Kavya M** — [Kavyailiger160@gmail.com](mailto:Kavyailiger160@gmail.com)
+- **Priyanka C** — [priya9742175977@gmail.com](mailto:priya9742175977@gmail.com)
+
+### Team Contributions & Architecture Breakdown
 
 The application is organized into four parts, each with a clear area of ownership.
 
@@ -13,14 +20,14 @@ The application is organized into four parts, each with a clear area of ownershi
 | Member 1: Pavan R | R25EF18 | Database Architecture, Schema Design & Seed Data |
 | Member 2: Priyanka C | R25EF204 | Backend REST API, Authentication & Admission Workflow Logic |
 | Member 3: Kavya M | R25EF115 | Student Portal UI & Application Wizard |
-| Member 4: Kashyap Kumar M | R26EF817 | Admissions Reviewer Console, Admin Dashboard & UI Design System |
+| Member 4: Kashyap Kumar M Ghatke | 434CS23043 | Admissions Reviewer Console, Admin Dashboard & UI Design System |
 
 ### Module ownership
 
 - **Pavan R — Database:** Designs the `users`, `programs`, `applications`, and `application_documents` tables; maintains SQLite initialization, foreign-key constraints, seed scripts, and data-integrity rules.
 - **Priyanka C — Backend:** Owns the Express/Node.js server, JWT role-based authentication for students, reviewers, and admins, application lifecycle transitions, document upload and pre-check endpoints, and transactional seat allocation.
 - **Kavya M — Student portal:** Builds login and registration, program discovery, the multi-step application wizard with eligibility checks, document upload and resubmission, the status tracker, and the provisional admission offer letter view.
-- **Kashyap Kumar M — Reviewer and admin experience:** Builds the filtered reviewer queue, side-by-side document preview and verification controls, program seat management, analytics cards, and the unified EnrollHub design system.
+- **Kashyap Kumar M Ghatke — Reviewer and admin experience:** Builds the filtered reviewer queue, side-by-side document preview and verification controls, program seat management, analytics cards, and the unified EnrollHub design system.
 
 ## Run locally
 
