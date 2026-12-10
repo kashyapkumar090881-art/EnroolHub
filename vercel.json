@@ -4,7 +4,6 @@
     "backend": {
       "root": ".",
       "framework": "express",
-      "runtime": "nodejs22.x",
       "entrypoint": "backend/src/app.ts",
       "installCommand": "npm --prefix backend ci",
       "buildCommand": "npm --prefix backend run build"
