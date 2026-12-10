@@ -9,7 +9,8 @@ import type {
   User
 } from './types';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api';
+// Use the same-origin API rewrite in production; override this for local development if needed.
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 const TOKEN_KEY = 'enrollhub.accessToken';
 
 export class ApiError extends Error {
