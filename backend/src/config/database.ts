@@ -1,11 +1,9 @@
-import Sqlite from 'better-sqlite3';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { dirname, isAbsolute, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { Pool, types, type QueryResultRow } from 'pg';
 import { env } from './env.js';
 
-type SqliteValue = string | number | bigint | null | Uint8Array;
 type QueryRow = Record<string, any>;
+
+types.setTypeParser(20, Number);
 
 export interface QueryResult<Row = QueryRow> {
   rows: Row[];
@@ -13,113 +11,54 @@ export interface QueryResult<Row = QueryRow> {
 }
 
 export interface DatabaseClient {
-  query<Row = QueryRow>(sql: string, values?: readonly SqliteValue[]): Promise<QueryResult<Row>>;
+  query<Row extends QueryResultRow = QueryRow>(
+    sql: string,
+    values?: readonly unknown[]
+  ): Promise<QueryResult<Row>>;
   release(): void;
 }
 
-const backendRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const databasePath = env.DATABASE_PATH === ':memory:'
-  ? env.DATABASE_PATH
-  : isAbsolute(env.DATABASE_PATH)
-    ? env.DATABASE_PATH
-    : resolve(backendRoot, env.DATABASE_PATH);
-const databaseDirectory = dirname(databasePath);
-if (databasePath !== ':memory:') {
-  mkdirSync(databaseDirectory, { recursive: true });
-}
+const pool = new Pool({
+  connectionString: env.DATABASE_URL,
+  ssl: { rejectUnauthorized: false },
+  max: 5,
+  idleTimeoutMillis: 10_000,
+  connectionTimeoutMillis: 10_000
+});
 
-const connection = new Sqlite(databasePath);
-connection.pragma('foreign_keys = ON');
-connection.pragma('busy_timeout = 5000');
-if (databasePath !== ':memory:') {
-  connection.pragma('journal_mode = WAL');
-}
-
-const workspaceRoot = resolve(backendRoot, '..');
-connection.exec(readFileSync(resolve(workspaceRoot, 'database', 'schema.sql'), 'utf8'));
-
-const seedMarker = connection.prepare(
-  "SELECT value FROM database_metadata WHERE key = 'demo_seed_version'"
-).get();
-if (!seedMarker) {
-  const seedSql = readFileSync(resolve(workspaceRoot, 'database', 'seed.sql'), 'utf8');
-  connection.transaction(() => {
-    connection.exec(seedSql);
-    connection.prepare(
-      "INSERT INTO database_metadata (key, value) VALUES ('demo_seed_version', '1')"
-    ).run();
-  }).immediate();
-}
-
-class AsyncMutex {
-  private tail: Promise<void> = Promise.resolve();
-
-  async acquire(): Promise<() => void> {
-    const previous = this.tail;
-    let unlock = (): void => {};
-    this.tail = new Promise<void>((resolveLock) => {
-      unlock = resolveLock;
-    });
-    await previous;
-    return unlock;
-  }
-}
-
-const mutex = new AsyncMutex();
-
-function decodeJsonColumns(row: QueryRow): QueryRow {
-  for (const [key, value] of Object.entries(row)) {
-    if ((key.endsWith('_json') || key === 'documents') && typeof value === 'string') {
-      row[key] = JSON.parse(value);
-    }
-  }
-  return row;
-}
-
-function execute<Row = QueryRow>(
-  sql: string,
-  values: readonly SqliteValue[] = []
+function normalizeResult<Row extends QueryResultRow>(
+  result: { rows: Row[]; rowCount: number | null }
 ): QueryResult<Row> {
-  const statement = connection.prepare(sql);
-  if (statement.reader) {
-    const rows = statement.all(...values).map((row) => decodeJsonColumns(row as QueryRow)) as Row[];
-    return { rows, rowCount: rows.length };
-  }
-  const result = statement.run(...values);
-  return { rows: [], rowCount: result.changes };
+  return {
+    rows: result.rows,
+    rowCount: result.rowCount ?? result.rows.length
+  };
 }
 
 export const database = {
-  async query<Row = QueryRow>(
+  async query<Row extends QueryResultRow = QueryRow>(
     sql: string,
-    values: readonly SqliteValue[] = []
+    values: readonly unknown[] = []
   ): Promise<QueryResult<Row>> {
-    const unlock = await mutex.acquire();
-    try {
-      return execute<Row>(sql, values);
-    } finally {
-      unlock();
-    }
+    const result = await pool.query<Row>(sql, [...values]);
+    return normalizeResult(result);
   },
 
   async connect(): Promise<DatabaseClient> {
-    const unlock = await mutex.acquire();
-    let released = false;
+    const client = await pool.connect();
     return {
-      query: async <Row = QueryRow>(
+      query: async <Row extends QueryResultRow = QueryRow>(
         sql: string,
-        values: readonly SqliteValue[] = []
-      ): Promise<QueryResult<Row>> => execute<Row>(sql, values),
-      release: () => {
-        if (!released) {
-          released = true;
-          unlock();
-        }
-      }
+        values: readonly unknown[] = []
+      ): Promise<QueryResult<Row>> => {
+        const result = await client.query<Row>(sql, [...values]);
+        return normalizeResult(result);
+      },
+      release: () => client.release()
     };
   },
 
   async end(): Promise<void> {
-    connection.close();
+    await pool.end();
   }
 };

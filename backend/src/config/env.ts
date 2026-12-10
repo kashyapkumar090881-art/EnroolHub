@@ -3,12 +3,14 @@ import { z } from 'zod';
 
 const isVercel = process.env.VERCEL === '1';
 
+if (!process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL is required. Configure the Supabase PostgreSQL connection string.');
+}
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  DATABASE_PATH: z.string().min(1).default(
-    isVercel ? '/tmp/enrollhub/admissions.db' : './data/admissions.db'
-  ),
+  DATABASE_URL: z.string().url(),
   JWT_SECRET: z.string().min(32),
   CORS_ORIGIN: z.string().default('http://localhost:5173,http://127.0.0.1:5173'),
   STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),

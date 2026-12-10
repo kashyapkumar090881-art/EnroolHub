@@ -2,7 +2,7 @@
 
 Hackathon demo for online applications, document review, admission decisions, and program capacity management.
 
-**Stack:** React, TypeScript, Tailwind CSS, Express, SQLite, and local uploads. Use Node.js 22; no separate database server is required.
+**Stack:** React, TypeScript, Tailwind CSS, Express, Supabase PostgreSQL, and local uploads. Use Node.js 22.
 
 ## Team & Contributors
 
@@ -24,7 +24,7 @@ The application is organized into four parts, each with a clear area of ownershi
 
 ### Module ownership
 
-- **Pavan R — Database:** Designs the `users`, `programs`, `applications`, and `application_documents` tables; maintains SQLite initialization, foreign-key constraints, seed scripts, and data-integrity rules.
+- **Pavan R — Database:** Designs the `users`, `programs`, `applications`, and `application_documents` tables; maintains PostgreSQL schema, foreign-key constraints, seed scripts, and data-integrity rules.
 - **Priyanka C — Backend:** Owns the Express/Node.js server, JWT role-based authentication for students, reviewers, and admins, application lifecycle transitions, document upload and pre-check endpoints, and transactional seat allocation.
 - **Kavya M — Student portal:** Builds login and registration, program discovery, the multi-step application wizard with eligibility checks, document upload and resubmission, the status tracker, and the provisional admission offer letter view.
 - **Kashyap Kumar M Ghatke — Reviewer and admin experience:** Builds the filtered reviewer queue, side-by-side document preview and verification controls, program seat management, analytics cards, and the unified EnrollHub design system.
@@ -40,7 +40,7 @@ The application is organized into four parts, each with a clear area of ownershi
    npm run dev
    ```
 
-   Set a random `JWT_SECRET` of at least 32 characters in `backend\.env`. On first startup, the API creates `backend\data\admissions.db` and loads the schema and demo seed data automatically. `DATABASE_PATH` can be changed to use another SQLite file. The default CORS allowlist supports both `localhost:5173` and `127.0.0.1:5173`.
+   Set `DATABASE_URL` to your Supabase PostgreSQL connection string and set a random `JWT_SECRET` of at least 32 characters in `backend\.env`. Run `database\schema.sql` and `database\seed.sql` in the Supabase SQL Editor before starting the API; the backend does not create or seed the database at startup. The default CORS allowlist supports both `localhost:5173` and `127.0.0.1:5173`.
 
 2. In a second terminal, configure and start the frontend:
 

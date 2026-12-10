@@ -62,7 +62,7 @@ router.post(
     const body = createProgramSchema.parse(request.body);
     const result = await database.query(
       `INSERT INTO programs (name, department, total_seats, available_seats, min_percentage)
-       VALUES (?, ?, ?, ?, ?)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id, name, department, total_seats, available_seats, min_percentage`,
       [body.name, body.department, body.total_seats, body.available_seats ?? body.total_seats, body.min_percentage]
     );
@@ -80,9 +80,9 @@ router.patch(
     const body = updateProgramSchema.parse(request.body);
     const client = await database.connect();
     try {
-      await client.query('BEGIN IMMEDIATE');
+      await client.query('BEGIN');
       const currentResult = await client.query(
-        'SELECT * FROM programs WHERE id = ?',
+        'SELECT * FROM programs WHERE id = $1 FOR UPDATE',
         [id]
       );
       if (!currentResult.rowCount) {
@@ -102,9 +102,9 @@ router.patch(
 
       const result = await client.query(
         `UPDATE programs
-         SET name = ?, department = ?, total_seats = ?,
-             available_seats = ?, min_percentage = ?
-         WHERE id = ?
+         SET name = $1, department = $2, total_seats = $3,
+             available_seats = $4, min_percentage = $5
+         WHERE id = $6
          RETURNING id, name, department, total_seats, available_seats, min_percentage`,
         [
           body.name ?? current.name,

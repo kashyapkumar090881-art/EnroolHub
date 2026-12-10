@@ -14,8 +14,8 @@ router.get('/:documentId/file', authenticate, asyncHandler(async (request, respo
     `SELECT d.file_path, d.doc_type
      FROM application_documents d
      JOIN applications a ON a.id = d.application_id
-     WHERE d.id = ?
-       AND (? <> 'student' OR a.student_id = ?)`,
+     WHERE d.id = $1
+       AND ($2 <> 'student' OR a.student_id = $3)`,
     [documentId, request.auth!.role, request.auth!.id]
   );
   if (!result.rowCount) {

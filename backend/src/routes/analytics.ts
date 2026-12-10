@@ -12,9 +12,9 @@ router.get(
   requireRoles('reviewer', 'admin'),
   asyncHandler(async (_request, response) => {
     const [totalResult, statusResult, programsResult] = await Promise.all([
-      database.query('SELECT COUNT(*) AS total FROM applications'),
+      database.query('SELECT COUNT(*)::INTEGER AS total FROM applications'),
       database.query(
-        `SELECT status, COUNT(*) AS count
+        `SELECT status, COUNT(*)::INTEGER AS count
          FROM applications
          GROUP BY status
          ORDER BY status`
@@ -25,7 +25,7 @@ router.get(
       }>(
         `SELECT p.id, p.name, p.department, p.total_seats, p.available_seats,
                 (p.total_seats - p.available_seats) AS occupied_seats,
-                SUM(CASE WHEN a.status = 'approved' THEN 1 ELSE 0 END) AS approved_applications
+                COUNT(a.id) FILTER (WHERE a.status = 'approved')::INTEGER AS approved_applications
          FROM programs p
          LEFT JOIN applications a ON a.program_id = p.id
          GROUP BY p.id

@@ -25,7 +25,7 @@ router.post('/register', validateBody(registerSchema), asyncHandler(async (reque
   const passwordHash = await bcrypt.hash(password, 12);
   const result = await database.query(
     `INSERT INTO users (name, email, password_hash, role)
-     VALUES (?, ?, ?, 'student')
+     VALUES ($1, $2, $3, 'student')
      RETURNING id, name, email, role, created_at`,
     [name, email.toLowerCase(), passwordHash]
   );
@@ -40,7 +40,7 @@ router.post('/login', validateBody(loginSchema), asyncHandler(async (request, re
   const { email, password } = loginSchema.parse(request.body);
   const result = await database.query(
     `SELECT id, name, email, password_hash, role, created_at
-     FROM users WHERE LOWER(email) = LOWER(?)`,
+     FROM users WHERE LOWER(email) = LOWER($1)`,
     [email]
   );
   const user = result.rows[0];
@@ -64,7 +64,7 @@ router.post('/login', validateBody(loginSchema), asyncHandler(async (request, re
 router.get('/me', authenticate, asyncHandler(async (request, response) => {
   const result = await database.query(
     `SELECT id, name, email, role, created_at
-     FROM users WHERE id = ?`,
+     FROM users WHERE id = $1`,
     [request.auth!.id]
   );
   if (!result.rowCount) {

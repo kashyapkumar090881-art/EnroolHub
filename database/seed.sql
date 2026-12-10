@@ -1,7 +1,7 @@
 -- Demo-only credentials: every account uses the password "password".
 -- The bcrypt hash below is for that password; replace it before deployment.
 
-INSERT INTO users (name, email, password_hash, role)
+INSERT INTO public.users (name, email, password_hash, role)
 VALUES
     ('System Administrator', 'admin@admissions.example.com', '$2b$10$Pq/nONpP7iNqr8.o0yGvJe6dye6gelGk1zrqGsL.WS3UXU2P4pQzW', 'admin'),
     ('Meera Nair', 'meera.reviewer@admissions.example.com', '$2b$10$Pq/nONpP7iNqr8.o0yGvJe6dye6gelGk1zrqGsL.WS3UXU2P4pQzW', 'reviewer'),
@@ -12,21 +12,21 @@ VALUES
     ('Ananya Reddy', 'ananya.reddy@student.example.com', '$2b$10$Pq/nONpP7iNqr8.o0yGvJe6dye6gelGk1zrqGsL.WS3UXU2P4pQzW', 'student'),
     ('Ishaan Kapoor', 'ishaan.kapoor@student.example.com', '$2b$10$Pq/nONpP7iNqr8.o0yGvJe6dye6gelGk1zrqGsL.WS3UXU2P4pQzW', 'student'),
     ('Sana Ahmed', 'sana.ahmed@student.example.com', '$2b$10$Pq/nONpP7iNqr8.o0yGvJe6dye6gelGk1zrqGsL.WS3UXU2P4pQzW', 'student')
-ON CONFLICT DO UPDATE
-SET name = excluded.name,
-    password_hash = excluded.password_hash,
-    role = excluded.role;
+ON CONFLICT (LOWER(email)) DO UPDATE
+SET name = EXCLUDED.name,
+    password_hash = EXCLUDED.password_hash,
+    role = EXCLUDED.role;
 
-INSERT INTO programs (name, department, total_seats, available_seats, min_percentage)
+INSERT INTO public.programs (name, department, total_seats, available_seats, min_percentage)
 VALUES
     ('BSc Computer Science', 'Computer Science', 120, 120, 60.00),
     ('BBA', 'Business Administration', 80, 80, 55.00),
     ('BSc Data Science', 'Computer Science', 60, 59, 65.00),
     ('BCom', 'Commerce', 100, 100, 50.00)
 ON CONFLICT (name, department) DO UPDATE
-SET total_seats = excluded.total_seats,
-    available_seats = excluded.available_seats,
-    min_percentage = excluded.min_percentage;
+SET total_seats = EXCLUDED.total_seats,
+    available_seats = EXCLUDED.available_seats,
+    min_percentage = EXCLUDED.min_percentage;
 
 WITH sample (
     student_email,
@@ -45,7 +45,7 @@ WITH sample (
             '{"full_name":"Aarav Sharma","date_of_birth":"2007-02-14","phone":"+91-9876501001","address":"Indiranagar, Bengaluru, Karnataka"}',
             '{"school":"National Public School","board":"CBSE","graduation_year":2025,"percentage":88.40}',
             NULL,
-            strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-5 days')
+            NOW() - INTERVAL '5 days'
         ),
         (
             'diya.iyer@student.example.com',
@@ -54,7 +54,7 @@ WITH sample (
             '{"full_name":"Diya Iyer","date_of_birth":"2006-11-03","phone":"+91-9876501002","address":"Mylapore, Chennai, Tamil Nadu"}',
             '{"school":"Vidya Mandir Senior Secondary School","board":"CBSE","graduation_year":2025,"percentage":84.20}',
             NULL,
-            strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-8 days')
+            NOW() - INTERVAL '8 days'
         ),
         (
             'kabir.menon@student.example.com',
@@ -63,7 +63,7 @@ WITH sample (
             '{"full_name":"Kabir Menon","date_of_birth":"2007-06-22","phone":"+91-9876501003","address":"Kakkanad, Kochi, Kerala"}',
             '{"school":"Rajagiri Public School","board":"CBSE","graduation_year":2025,"percentage":79.60}',
             'Please upload a clearer copy of the Grade 12 marksheet.',
-            strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-10 days')
+            NOW() - INTERVAL '10 days'
         ),
         (
             'ananya.reddy@student.example.com',
@@ -72,7 +72,7 @@ WITH sample (
             '{"full_name":"Ananya Reddy","date_of_birth":"2006-09-17","phone":"+91-9876501004","address":"Gachibowli, Hyderabad, Telangana"}',
             '{"school":"Oakridge International School","board":"CBSE","graduation_year":2025,"percentage":93.10}',
             'Meets eligibility requirements; documents verified.',
-            strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-14 days')
+            NOW() - INTERVAL '14 days'
         ),
         (
             'ishaan.kapoor@student.example.com',
@@ -81,7 +81,7 @@ WITH sample (
             '{"full_name":"Ishaan Kapoor","date_of_birth":"2007-01-08","phone":"+91-9876501005","address":"Civil Lines, Jaipur, Rajasthan"}',
             '{"school":"St. Xavier''s Senior Secondary School","board":"RBSE","graduation_year":2025,"percentage":47.80}',
             'Does not meet the minimum percentage requirement for this program.',
-            strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-12 days')
+            NOW() - INTERVAL '12 days'
         ),
         (
             'sana.ahmed@student.example.com',
@@ -90,10 +90,10 @@ WITH sample (
             '{"full_name":"Sana Ahmed","date_of_birth":"2006-12-29","phone":"+91-9876501006","address":"Park Circus, Kolkata, West Bengal"}',
             '{"school":"Modern High School for Girls","board":"ISC","graduation_year":2025,"percentage":86.70}',
             'Eligible applicant; placed on the waitlist pending seat availability.',
-            strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-7 days')
+            NOW() - INTERVAL '7 days'
         )
 )
-INSERT INTO applications (
+INSERT INTO public.applications (
     student_id,
     program_id,
     status,
@@ -107,22 +107,22 @@ SELECT
     student.id,
     program.id,
     sample.status,
-    sample.personal_details_json,
-    sample.academic_details_json,
+    sample.personal_details_json::JSONB,
+    sample.academic_details_json::JSONB,
     sample.reviewer_notes,
     sample.submitted_at,
-    strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+    NOW()
 FROM sample
-JOIN users AS student ON LOWER(student.email) = sample.student_email
-JOIN programs AS program ON program.name = sample.program_name
+JOIN public.users AS student ON LOWER(student.email) = sample.student_email
+JOIN public.programs AS program ON program.name = sample.program_name
 WHERE student.role = 'student'
 ON CONFLICT (student_id, program_id) DO UPDATE
-SET status = excluded.status,
-    personal_details_json = excluded.personal_details_json,
-    academic_details_json = excluded.academic_details_json,
-    reviewer_notes = excluded.reviewer_notes,
-    submitted_at = excluded.submitted_at,
-    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+SET status = EXCLUDED.status,
+    personal_details_json = EXCLUDED.personal_details_json,
+    academic_details_json = EXCLUDED.academic_details_json,
+    reviewer_notes = EXCLUDED.reviewer_notes,
+    submitted_at = EXCLUDED.submitted_at,
+    updated_at = NOW();
 
 WITH sample (
     student_email,
@@ -137,13 +137,13 @@ WITH sample (
     VALUES
         ('aarav.sharma@student.example.com', 'BSc Computer Science', 'grade_10_marksheet', '/uploads/demo/aarav-grade-10.pdf', 'pending', NULL, NULL, NULL),
         ('aarav.sharma@student.example.com', 'BSc Computer Science', 'grade_12_marksheet', '/uploads/demo/aarav-grade-12.pdf', 'pending', NULL, NULL, NULL),
-        ('diya.iyer@student.example.com', 'BBA', 'grade_12_marksheet', '/uploads/demo/diya-grade-12.pdf', 'verified', 'Name and marks are legible.', 'meera.reviewer@admissions.example.com', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-2 days')),
-        ('kabir.menon@student.example.com', 'BSc Data Science', 'grade_12_marksheet', '/uploads/demo/kabir-grade-12-blurry.pdf', 'rejected', 'Image is too blurry to verify.', 'arjun.reviewer@admissions.example.com', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day')),
-        ('ananya.reddy@student.example.com', 'BSc Data Science', 'grade_12_marksheet', '/uploads/demo/ananya-grade-12.pdf', 'verified', 'Verified against application details.', 'meera.reviewer@admissions.example.com', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days')),
-        ('ishaan.kapoor@student.example.com', 'BCom', 'grade_12_marksheet', '/uploads/demo/ishaan-grade-12.pdf', 'verified', 'Marks verified; eligibility threshold not met.', 'arjun.reviewer@admissions.example.com', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-2 days')),
-        ('sana.ahmed@student.example.com', 'BBA', 'grade_12_marksheet', '/uploads/demo/sana-grade-12.pdf', 'verified', 'Verified and complete.', 'meera.reviewer@admissions.example.com', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day'))
+        ('diya.iyer@student.example.com', 'BBA', 'grade_12_marksheet', '/uploads/demo/diya-grade-12.pdf', 'verified', 'Name and marks are legible.', 'meera.reviewer@admissions.example.com', NOW() - INTERVAL '2 days'),
+        ('kabir.menon@student.example.com', 'BSc Data Science', 'grade_12_marksheet', '/uploads/demo/kabir-grade-12-blurry.pdf', 'rejected', 'Image is too blurry to verify.', 'arjun.reviewer@admissions.example.com', NOW() - INTERVAL '1 day'),
+        ('ananya.reddy@student.example.com', 'BSc Data Science', 'grade_12_marksheet', '/uploads/demo/ananya-grade-12.pdf', 'verified', 'Verified against application details.', 'meera.reviewer@admissions.example.com', NOW() - INTERVAL '3 days'),
+        ('ishaan.kapoor@student.example.com', 'BCom', 'grade_12_marksheet', '/uploads/demo/ishaan-grade-12.pdf', 'verified', 'Marks verified; eligibility threshold not met.', 'arjun.reviewer@admissions.example.com', NOW() - INTERVAL '2 days'),
+        ('sana.ahmed@student.example.com', 'BBA', 'grade_12_marksheet', '/uploads/demo/sana-grade-12.pdf', 'verified', 'Verified and complete.', 'meera.reviewer@admissions.example.com', NOW() - INTERVAL '1 day')
 )
-INSERT INTO application_documents (
+INSERT INTO public.application_documents (
     application_id,
     doc_type,
     file_path,
@@ -161,15 +161,15 @@ SELECT
     reviewer.id,
     sample.verified_at
 FROM sample
-JOIN users AS student ON LOWER(student.email) = sample.student_email
-JOIN programs AS program ON program.name = sample.program_name
-JOIN applications AS application
+JOIN public.users AS student ON LOWER(student.email) = sample.student_email
+JOIN public.programs AS program ON program.name = sample.program_name
+JOIN public.applications AS application
     ON application.student_id = student.id AND application.program_id = program.id
-LEFT JOIN users AS reviewer ON LOWER(reviewer.email) = sample.reviewer_email
+LEFT JOIN public.users AS reviewer ON LOWER(reviewer.email) = sample.reviewer_email
 WHERE student.role = 'student'
 ON CONFLICT (application_id, doc_type) DO UPDATE
-SET file_path = excluded.file_path,
-    verification_status = excluded.verification_status,
-    remarks = excluded.remarks,
-    verified_by = excluded.verified_by,
-    verified_at = excluded.verified_at;
+SET file_path = EXCLUDED.file_path,
+    verification_status = EXCLUDED.verification_status,
+    remarks = EXCLUDED.remarks,
+    verified_by = EXCLUDED.verified_by,
+    verified_at = EXCLUDED.verified_at;

@@ -40,9 +40,9 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _request, resp
     return;
   }
 
-  if (isSqliteError(error) && error.code.startsWith('SQLITE_CONSTRAINT')) {
+  if (isPostgresConstraintError(error)) {
     response.status(409).json({
-      error: { code: 'CONFLICT', message: 'A record with the supplied values already exists.' }
+      error: { code: 'CONFLICT', message: 'The operation conflicts with a database constraint.' }
     });
     return;
   }
@@ -60,9 +60,9 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _request, resp
   });
 };
 
-function isSqliteError(error: unknown): error is { code: string } {
+function isPostgresConstraintError(error: unknown): error is { code: string } {
   return typeof error === 'object' && error !== null && 'code' in error &&
-    typeof error.code === 'string';
+    typeof error.code === 'string' && error.code.startsWith('23');
 }
 
 function isJsonSyntaxError(error: unknown): boolean {

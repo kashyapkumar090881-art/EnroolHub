@@ -43,7 +43,7 @@ router.use(authenticate, requireRoles('student'));
 router.post('/', validateBody(draftSchema), asyncHandler(async (request, response) => {
   const body = draftSchema.parse(request.body);
   const studentId = request.auth!.id;
-  const program = await database.query('SELECT id FROM programs WHERE id = ?', [body.program_id]);
+  const program = await database.query('SELECT id FROM programs WHERE id = $1', [body.program_id]);
   if (!program.rowCount) {
     throw new AppError(404, 'Program not found.', 'PROGRAM_NOT_FOUND');
   }
@@ -52,7 +52,7 @@ router.post('/', validateBody(draftSchema), asyncHandler(async (request, respons
     `INSERT INTO applications (
        student_id, program_id, status, personal_details_json, academic_details_json
      )
-     VALUES (?, ?, 'draft', ?, ?)
+     VALUES ($1, $2, 'draft', $3::JSONB, $4::JSONB)
      ON CONFLICT (student_id, program_id) DO UPDATE
        SET personal_details_json = EXCLUDED.personal_details_json,
            academic_details_json = EXCLUDED.academic_details_json,
@@ -60,7 +60,7 @@ router.post('/', validateBody(draftSchema), asyncHandler(async (request, respons
              WHEN applications.status = 'action_required' THEN 'action_required'
              ELSE 'draft'
            END,
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+           updated_at = NOW()
        WHERE applications.status IN ('draft', 'action_required')
      RETURNING id, student_id, program_id, status, personal_details_json,
                academic_details_json, submitted_at, updated_at`,
@@ -98,10 +98,11 @@ router.post(
 
       const client = await database.connect();
       try {
-        await client.query('BEGIN IMMEDIATE');
+        await client.query('BEGIN');
         const applicationResult = await client.query(
           `SELECT id, status FROM applications
-           WHERE id = ? AND student_id = ?`,
+           WHERE id = $1 AND student_id = $2
+           FOR UPDATE`,
           [applicationId, request.auth!.id]
         );
         if (!applicationResult.rowCount) {
@@ -116,7 +117,7 @@ router.post(
         const existingResult = await client.query(
           `SELECT id, file_path, verification_status
            FROM application_documents
-           WHERE application_id = ? AND doc_type = ?`,
+           WHERE application_id = $1 AND doc_type = $2`,
           [applicationId, documentType]
         );
         const existing = existingResult.rows[0];
@@ -137,7 +138,7 @@ router.post(
           `INSERT INTO application_documents (
              application_id, doc_type, file_path, verification_status, remarks, verified_by, verified_at
            )
-           VALUES (?, ?, ?, 'pending', NULL, NULL, NULL)
+           VALUES ($1, $2, $3, 'pending', NULL, NULL, NULL)
            ON CONFLICT (application_id, doc_type) DO UPDATE
              SET file_path = EXCLUDED.file_path,
                  verification_status = 'pending',
@@ -172,10 +173,11 @@ router.post('/:id/submit', asyncHandler(async (request, response) => {
   const applicationId = parsePositiveId(request.params.id, 'Application ID');
   const client = await database.connect();
   try {
-    await client.query('BEGIN IMMEDIATE');
+    await client.query('BEGIN');
     const applicationResult = await client.query(
       `SELECT * FROM applications
-   WHERE id = ? AND student_id = ?`,
+   WHERE id = $1 AND student_id = $2
+   FOR UPDATE`,
       [applicationId, request.auth!.id]
     );
     if (!applicationResult.rowCount) {
@@ -202,7 +204,7 @@ router.post('/:id/submit', asyncHandler(async (request, response) => {
     }>(
       `SELECT doc_type, verification_status
        FROM application_documents
-       WHERE application_id = ?`,
+       WHERE application_id = $1`,
       [applicationId]
     );
     const documents = new Map<string, string>(
@@ -229,9 +231,9 @@ router.post('/:id/submit', asyncHandler(async (request, response) => {
     const result = await client.query(
       `UPDATE applications
        SET status = 'submitted',
-           submitted_at = COALESCE(submitted_at, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        WHERE id = ?
+           submitted_at = COALESCE(submitted_at, NOW()),
+           updated_at = NOW()
+        WHERE id = $1
        RETURNING id, program_id, status, submitted_at, updated_at`,
       [applicationId]
     );
@@ -251,8 +253,8 @@ router.get('/mine', asyncHandler(async (request, response) => {
             a.status, a.personal_details_json, a.academic_details_json,
             a.reviewer_notes, a.submitted_at, a.updated_at,
             COALESCE(
-              json_group_array(
-                json_object(
+              json_agg(
+                json_build_object(
                   'id', d.id,
                   'doc_type', d.doc_type,
                   'verification_status', d.verification_status,
@@ -260,12 +262,12 @@ router.get('/mine', asyncHandler(async (request, response) => {
                   'verified_at', d.verified_at
                 )
               ) FILTER (WHERE d.id IS NOT NULL),
-              '[]'
+              '[]'::json
             ) AS documents
      FROM applications a
      JOIN programs p ON p.id = a.program_id
      LEFT JOIN application_documents d ON d.application_id = a.id
-     WHERE a.student_id = ?
+     WHERE a.student_id = $1
      GROUP BY a.id, p.id
      ORDER BY a.updated_at DESC`,
     [request.auth!.id]
@@ -280,8 +282,8 @@ router.get('/:id', asyncHandler(async (request, response) => {
             a.status, a.personal_details_json, a.academic_details_json,
             a.reviewer_notes, a.submitted_at, a.updated_at,
             COALESCE(
-              json_group_array(
-                json_object(
+              json_agg(
+                json_build_object(
                   'id', d.id,
                   'doc_type', d.doc_type,
                   'verification_status', d.verification_status,
@@ -289,12 +291,12 @@ router.get('/:id', asyncHandler(async (request, response) => {
                   'verified_at', d.verified_at
                 )
               ) FILTER (WHERE d.id IS NOT NULL),
-              '[]'
+              '[]'::json
             ) AS documents
      FROM applications a
      JOIN programs p ON p.id = a.program_id
      LEFT JOIN application_documents d ON d.application_id = a.id
-     WHERE a.id = ? AND a.student_id = ?
+     WHERE a.id = $1 AND a.student_id = $2
      GROUP BY a.id, p.id`,
     [applicationId, request.auth!.id]
   );
